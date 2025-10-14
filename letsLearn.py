@@ -1,4 +1,5 @@
 import json
+from cryptography.fernet import Fernet
 
 class bank_account:
     def __init__(self, bank_data):
@@ -24,10 +25,12 @@ class bank_account:
         return self.__pin
     
     def update_data(self):
-        with open("bank_data.json", "w") as file:
-            json.dump({"balance": self.__balance, "pin": self.__pin}, file, indent=4)
-    
+        with open("bank_data.enc", "wb") as file:
+            encrypted = fernet.encrypt(json.dumps({"balance": self.__balance, "pin": self.__pin}).encode())
+            file.write(encrypted)
+        
 def main():
+    go = True
     print("Welcome to the Bank")
     print("1. Withdraw")
     print("2. Deposit")
@@ -38,19 +41,33 @@ def main():
     choice = input("Choose an option: ")
     
     if choice == '1':
-        amount = float(input("Enter amount to withdraw: "))
+        while go:
+            try: 
+                amount = float(input("Enter amount to withdraw: "))
+                if amount < 0:
+                    print("Amount must be positive.")
+                elif amount > user.check_balance():
+                    print("Insufficient funds.")
+                else:
+                    user.withdraw(amount)
+                    print(f"Withdrew {amount}. New balance is {user.check_balance()}")
+                go = False
+            except ValueError:
+                print("Invalid amount. Please enter a number.")    
         
-        if amount > user.check_balance():
-            print("Insufficient funds.")
-        
-        else:
-            user.withdraw(amount)
-            print(f"Withdrew {amount}. New balance is {user.check_balance()}")
     
     elif choice == '2':
-        amount = float(input("Enter amount to deposit: "))
-        user.deposit(amount)
-        print(f"Deposited {amount} New balance is {user.check_balance()}")
+        while go:
+            try: 
+                amount = float(input("Enter amount to deposit: "))
+                if amount < 0:
+                    print("Amount must be positive.")
+                else:
+                    user.deposit(amount)
+                    print(f"Deposited {amount} New balance is {user.check_balance()}")
+                    go = False
+            except ValueError:
+                print("Invalid amount. Please enter a number.")
     
     elif choice == '3':
         print(f"Current balance is {user.check_balance()}")
@@ -67,12 +84,17 @@ def main():
         print("Invalid choice. Please try again.")
     main()
 
+with open('filekey.key', 'rb') as f:
+    key = f.read()
 
+# Create a Fernet object using the key
+fernet = Fernet(key)
 
-with open("bank_data.json", "r") as file:
-    bank_data = json.load(file)
+with open("bank_data.enc", "rb") as file:
+    bank_data = file.read()
 
-user = bank_account(bank_data)
+decrypted = fernet.decrypt(bank_data)
+user = bank_account(json.loads(decrypted.decode()))
 
 while True:
     print("To check and change account please enter pin:")
